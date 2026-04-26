@@ -4,6 +4,30 @@ set -euo pipefail
 ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 ENV_FILE="$ROOT_DIR/.env"
 
+usage() {
+  cat <<'EOF'
+Usage:
+  ./launch.sh --prepare
+  ./launch.sh [WRANGLER_ARGS...]
+
+Reverse-bin launch wrapper for local Wrangler dev.
+
+Commands:
+  --prepare   Load .env defaults, install dependencies under data/, create runtime dirs/symlinks, then exit.
+  --help      Show this help without installing dependencies or mutating the checkout.
+
+Normal launch:
+  Expects reverse-bin/discover-app to provide REVERSE_BIN_HOST and REVERSE_BIN_PORT.
+  Does not load .env, install dependencies, or run prepare.
+  Run ./launch.sh --prepare once before launching inside reverse-bin's landrun sandbox.
+
+Environment:
+  REVERSE_BIN_HOST       Host Wrangler should bind to. Defaults to 127.0.0.1.
+  REVERSE_BIN_PORT       Port Wrangler should bind to. Defaults to 9999 outside reverse-bin.
+  COREPACK_PNPM_VERSION  pnpm version to install via Corepack during --prepare. Defaults to 10.6.2.
+EOF
+}
+
 load_env_defaults() {
   [ -f "$ENV_FILE" ] || return 0
   while IFS= read -r line || [ -n "$line" ]; do
@@ -28,13 +52,17 @@ abs_path() {
   esac
 }
 
-cd "$ROOT_DIR"
+case "${1:-}" in
+  --help|-h)
+    usage
+    exit 0
+    ;;
+  --prepare)
+    load_env_defaults
+    ;;
+esac
 
-IS_PREPARE=0
-if [ "${1:-}" = "--prepare" ]; then
-  IS_PREPARE=1
-  load_env_defaults
-fi
+cd "$ROOT_DIR"
 
 DATA_DIR=$(abs_path "${DATA_DIR:-data}")
 WRANGLER_ENV="${WRANGLER_ENV:-dev}"
@@ -52,6 +80,29 @@ XDG_CONFIG_DIR=$(abs_path "${XDG_CONFIG_DIR:-data/xdg/config}")
 XDG_CACHE_DIR=$(abs_path "${XDG_CACHE_DIR:-data/xdg/cache}")
 XDG_DATA_DIR=$(abs_path "${XDG_DATA_DIR:-data/xdg/data}")
 WRANGLER_LOG_DIR=$(abs_path "${WRANGLER_LOG_DIR:-data/xdg/config/.wrangler/logs}")
+COREPACK_HOME_DIR=$(abs_path "${COREPACK_HOME:-data/corepack}")
+PNPM_HOME_DIR=$(abs_path "${PNPM_HOME:-data/pnpm}")
+
+export HOME="$HOME_DIR"
+export TMPDIR="$TMP_DIR"
+export XDG_CONFIG_HOME="$XDG_CONFIG_DIR"
+export XDG_CACHE_HOME="$XDG_CACHE_DIR"
+export XDG_DATA_HOME="$XDG_DATA_DIR"
+export COREPACK_HOME="$COREPACK_HOME_DIR"
+export PNPM_HOME="$PNPM_HOME_DIR"
+export PATH="$PNPM_HOME:$PATH"
+
+install_deps() {
+  local pnpm_version="${COREPACK_PNPM_VERSION:-10.6.2}"
+
+  if ! command -v corepack >/dev/null 2>&1; then
+    echo "error: corepack not found; install Node.js with Corepack support" >&2
+    exit 1
+  fi
+
+  corepack prepare "pnpm@$pnpm_version" --activate
+  corepack pnpm install --frozen-lockfile
+}
 
 prepare() {
   if [ ! -f "$WRANGLER_CONFIG" ]; then
@@ -65,24 +116,6 @@ prepare() {
     fi
   fi
 
-  mkdir -p "$HOME_DIR"
-  export HOME="$HOME_DIR"
-
-  if [ "$IS_PREPARE" = "1" ] || [ "${SKIP_PNPM_INSTALL:-0}" != "1" ]; then
-    local -a pnpm_cmd
-    if command -v pnpm >/dev/null 2>&1; then
-      pnpm_cmd=(pnpm)
-    else
-      if [ -n "${COREPACK_PNPM_VERSION:-}" ]; then
-        corepack prepare "pnpm@$COREPACK_PNPM_VERSION" --activate
-      else
-        corepack prepare pnpm@latest --activate
-      fi
-      pnpm_cmd=(corepack pnpm)
-    fi
-    "${pnpm_cmd[@]}" install --frozen-lockfile
-  fi
-
   mkdir -p \
     "$HOME_DIR" \
     "$TMP_DIR" \
@@ -93,7 +126,11 @@ prepare() {
     "$XDG_CACHE_DIR" \
     "$XDG_DATA_DIR" \
     "$WRANGLER_LOG_DIR" \
+    "$COREPACK_HOME_DIR" \
+    "$PNPM_HOME_DIR" \
     node_modules
+
+  install_deps
 
   rm -f .wrangler node_modules/.mf
   ln -s "$WRANGLER_DIR" .wrangler
@@ -105,15 +142,6 @@ if [ "${1:-}" = "--prepare" ]; then
   exit 0
 fi
 
-if [ "${LAUNCH_SKIP_BEFORE:-0}" != "1" ]; then
-  prepare
-fi
-
-export HOME="$HOME_DIR"
-export TMPDIR="$TMP_DIR"
-export XDG_CONFIG_HOME="$XDG_CONFIG_DIR"
-export XDG_CACHE_HOME="$XDG_CACHE_DIR"
-export XDG_DATA_HOME="$XDG_DATA_DIR"
 export WRANGLER_LOG_PATH="$WRANGLER_LOG_DIR"
 export WRANGLER_SEND_METRICS="${WRANGLER_SEND_METRICS:-false}"
 export NODE_ENV="${NODE_ENV:-development}"
