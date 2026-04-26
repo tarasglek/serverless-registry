@@ -71,7 +71,7 @@ prepare() {
     if command -v pnpm >/dev/null 2>&1; then
       pnpm_bin=pnpm
     else
-      npm install pnpm
+      npm install --no-save --no-package-lock pnpm
       pnpm_bin="$ROOT_DIR/node_modules/.bin/pnpm"
     fi
     "$pnpm_bin" install --frozen-lockfile
