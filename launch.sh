@@ -67,19 +67,18 @@ prepare() {
   export HOME="$HOME_DIR"
 
   if [ "${SKIP_PNPM_INSTALL:-0}" != "1" ]; then
-    local pnpm_bin
+    local -a pnpm_cmd
     if command -v pnpm >/dev/null 2>&1; then
-      pnpm_bin=pnpm
+      pnpm_cmd=(pnpm)
     else
-      corepack enable
       if [ -n "${COREPACK_PNPM_VERSION:-}" ]; then
         corepack prepare "pnpm@$COREPACK_PNPM_VERSION" --activate
       else
         corepack prepare pnpm@latest --activate
       fi
-      pnpm_bin=pnpm
+      pnpm_cmd=(corepack pnpm)
     fi
-    "$pnpm_bin" install --frozen-lockfile
+    "${pnpm_cmd[@]}" install --frozen-lockfile
   fi
 
   mkdir -p \
