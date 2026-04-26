@@ -25,6 +25,10 @@ Environment:
   REVERSE_BIN_HOST       Host Wrangler should bind to. Defaults to 127.0.0.1.
   REVERSE_BIN_PORT       Port Wrangler should bind to. Defaults to 9999 outside reverse-bin.
   COREPACK_PNPM_VERSION  pnpm version to install via Corepack during --prepare. Defaults to 10.6.2.
+
+Dependency tooling:
+  Corepack installs pnpm under data/corepack, and pnpm uses data/pnpm/store as its store.
+  The prepare install runs with CI=true so it never prompts for confirmation.
 EOF
 }
 
@@ -82,6 +86,7 @@ XDG_DATA_DIR=$(abs_path "${XDG_DATA_DIR:-data/xdg/data}")
 WRANGLER_LOG_DIR=$(abs_path "${WRANGLER_LOG_DIR:-data/xdg/config/.wrangler/logs}")
 COREPACK_HOME_DIR=$(abs_path "${COREPACK_HOME:-data/corepack}")
 PNPM_HOME_DIR=$(abs_path "${PNPM_HOME:-data/pnpm}")
+PNPM_STORE_DIR=$(abs_path "${PNPM_STORE_DIR:-data/pnpm/store}")
 
 export HOME="$HOME_DIR"
 export TMPDIR="$TMP_DIR"
@@ -101,7 +106,7 @@ install_deps() {
   fi
 
   corepack prepare "pnpm@$pnpm_version" --activate
-  corepack pnpm install --frozen-lockfile
+  CI=true corepack pnpm install --frozen-lockfile --store-dir "$PNPM_STORE_DIR"
 }
 
 prepare() {
@@ -128,6 +133,7 @@ prepare() {
     "$WRANGLER_LOG_DIR" \
     "$COREPACK_HOME_DIR" \
     "$PNPM_HOME_DIR" \
+    "$PNPM_STORE_DIR" \
     node_modules
 
   install_deps
