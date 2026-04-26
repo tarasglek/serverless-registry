@@ -63,6 +63,9 @@ prepare() {
     fi
   fi
 
+  mkdir -p "$HOME_DIR"
+  export HOME="$HOME_DIR"
+
   if [ "${SKIP_PNPM_INSTALL:-0}" != "1" ]; then
     local pnpm_bin
     if command -v pnpm >/dev/null 2>&1; then
