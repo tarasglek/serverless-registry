@@ -71,8 +71,13 @@ prepare() {
     if command -v pnpm >/dev/null 2>&1; then
       pnpm_bin=pnpm
     else
-      npm install --no-save --no-package-lock pnpm
-      pnpm_bin="$ROOT_DIR/node_modules/.bin/pnpm"
+      corepack enable
+      if [ -n "${COREPACK_PNPM_VERSION:-}" ]; then
+        corepack prepare "pnpm@$COREPACK_PNPM_VERSION" --activate
+      else
+        corepack prepare pnpm@latest --activate
+      fi
+      pnpm_bin=pnpm
     fi
     "$pnpm_bin" install --frozen-lockfile
   fi
