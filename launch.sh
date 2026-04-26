@@ -30,7 +30,9 @@ abs_path() {
 
 cd "$ROOT_DIR"
 
+IS_PREPARE=0
 if [ "${1:-}" = "--prepare" ]; then
+  IS_PREPARE=1
   load_env_defaults
 fi
 
@@ -66,7 +68,7 @@ prepare() {
   mkdir -p "$HOME_DIR"
   export HOME="$HOME_DIR"
 
-  if [ "${SKIP_PNPM_INSTALL:-0}" != "1" ]; then
+  if [ "$IS_PREPARE" = "1" ] || [ "${SKIP_PNPM_INSTALL:-0}" != "1" ]; then
     local -a pnpm_cmd
     if command -v pnpm >/dev/null 2>&1; then
       pnpm_cmd=(pnpm)
