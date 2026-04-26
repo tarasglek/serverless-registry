@@ -64,7 +64,14 @@ prepare() {
   fi
 
   if [ "${SKIP_PNPM_INSTALL:-0}" != "1" ]; then
-    pnpm install --frozen-lockfile
+    local pnpm_bin
+    if command -v pnpm >/dev/null 2>&1; then
+      pnpm_bin=pnpm
+    else
+      npm install pnpm
+      pnpm_bin="$ROOT_DIR/node_modules/.bin/pnpm"
+    fi
+    "$pnpm_bin" install --frozen-lockfile
   fi
 
   mkdir -p \
